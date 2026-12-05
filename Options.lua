@@ -111,7 +111,7 @@ function ns.CreateOptions()
             ns.Update()
         end
         local known = ns.GetKnownAspects()
-        local auto = known[1] and ("Automatic (%s)"):format(known[1].name) or "Automatic"
+        local auto = known[1] and ("Default (%s)"):format(known[1].name) or "Default"
         root:CreateRadio(auto, IsSelected, SetSelected, "auto")
         root:CreateDivider()
         for _, aspect in ipairs(known) do
