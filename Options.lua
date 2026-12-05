@@ -48,53 +48,72 @@ function ns.CreateOptions()
         dropdowns[#dropdowns + 1] = dropdown
     end
 
-    local checkTop = -24 - #ns.CONTEXTS * ROW_HEIGHT - 12
+    local Refresh
+    local y = -24 - #ns.CONTEXTS * ROW_HEIGHT - 12
     local checkboxes = {}
-    local function Checkbox(text, key)
+    local function Checkbox(text, key, x)
         local cb = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-        cb:SetPoint("TOPLEFT", current, "BOTTOMLEFT", -4, checkTop - #checkboxes * 28)
-        local cbLabel = cb:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-        cbLabel:SetPoint("LEFT", cb, "RIGHT", 2, 0)
-        cbLabel:SetText(text)
+        cb:SetPoint("TOPLEFT", current, "BOTTOMLEFT", x - 4, y)
+        cb.label = cb:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        cb.label:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+        cb.label:SetText(text)
         cb:SetScript("OnClick", function(self)
             db[key] = self:GetChecked() and true or false
             ns.Update()
+            Refresh()
         end)
         cb.key = key
         checkboxes[#checkboxes + 1] = cb
+        return cb
     end
-    Checkbox("Only remind in combat", "combatOnly")
-    Checkbox("Play warning sound", "sound")
-    Checkbox("Hide while mounted", "hideMounted")
-    Checkbox("Click the reminder to cast the aspect (out of combat)", "clickCast")
+    for _, opt in ipairs({
+        { "Only remind in combat", "combatOnly" },
+        { "Play warning sound", "sound" },
+        { "Hide while mounted", "hideMounted" },
+        { "Click the reminder to cast your last used aspect, or the one required here (out of combat)", "clickCast" },
+    }) do
+        Checkbox(opt[1], opt[2], 0)
+        y = y - 28
+    end
 
-    local nextTop = checkTop - #checkboxes * 28 - 12
-    local slider, refreshing
-    if MinimalSliderWithSteppersMixin then
+    local appearance = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    appearance:SetPoint("TOPLEFT", current, "BOTTOMLEFT", 0, y - 12)
+    appearance:SetText("Appearance")
+    y = y - 32
+    Checkbox("Show border", "showBorder", 0)
+    local blinkCheckbox = Checkbox("Blink", "blink", 140)
+    Checkbox("Show text", "showText", 280)
+    y = y - 40
+
+    local sliders, refreshing = {}, false
+    local function Slider(text, minPct, maxPct, get, set)
+        if not MinimalSliderWithSteppersMixin then return end
         local sliderLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-        sliderLabel:SetPoint("TOPLEFT", current, "BOTTOMLEFT", 0, nextTop - 8)
+        sliderLabel:SetPoint("TOPLEFT", current, "BOTTOMLEFT", 0, y - 8)
         sliderLabel:SetWidth(180)
         sliderLabel:SetJustifyH("LEFT")
-        sliderLabel:SetText("Reminder size")
+        sliderLabel:SetText(text)
 
-        local minPct, maxPct, stepPct = ns.MIN_SCALE * 100, ns.MAX_SCALE * 100, 5
-        slider = CreateFrame("Frame", nil, panel, "MinimalSliderWithSteppersTemplate")
+        local slider = CreateFrame("Frame", nil, panel, "MinimalSliderWithSteppersTemplate")
         slider:SetPoint("LEFT", sliderLabel, "RIGHT", 10, 0)
         slider:SetWidth(240)
         local Label = MinimalSliderWithSteppersMixin.Label
-        slider:Init(db.scale * 100, minPct, maxPct, (maxPct - minPct) / stepPct, {
+        slider:Init(get() * 100, minPct, maxPct, (maxPct - minPct) / 5, {
             [Label.Right] = CreateMinimalSliderFormatter(Label.Right, function(value)
                 return ("%d%%"):format(math.floor(value + 0.5))
             end),
         })
         slider:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, value)
-            if not refreshing then ns.SetScale(math.floor(value + 0.5) / 100) end
-        end, panel)
-        nextTop = nextTop - 36
+            if not refreshing then set(math.floor(value + 0.5) / 100) end
+        end, slider)
+        slider.get = get
+        sliders[#sliders + 1] = slider
+        y = y - 36
     end
+    Slider("Size", ns.MIN_SCALE * 100, ns.MAX_SCALE * 100, function() return db.scale end, ns.SetScale)
+    Slider("Opacity", ns.MIN_ALPHA * 100, 100, function() return db.alpha end, ns.SetAlpha)
 
-    local Refresh
-    local buttonTop = nextTop
+    local buttonTop = y
     local function Button(text, x, onClick)
         local btn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
         btn:SetSize(130, 22)
@@ -114,11 +133,11 @@ function ns.CreateOptions()
         current:SetText("Current content: |cffffffff" .. contextLabels[ns.CurrentContext()] .. "|r")
         for _, dropdown in ipairs(dropdowns) do dropdown:GenerateMenu() end
         for _, cb in ipairs(checkboxes) do cb:SetChecked(db[cb.key]) end
-        if slider then
-            refreshing = true
-            slider:SetValue(db.scale * 100)
-            refreshing = false
-        end
+        blinkCheckbox:SetEnabled(db.showBorder)
+        blinkCheckbox.label:SetFontObject(db.showBorder and GameFontHighlight or GameFontDisable)
+        refreshing = true
+        for _, slider in ipairs(sliders) do slider:SetValue(slider.get() * 100) end
+        refreshing = false
         unlockBtn:SetText(ns.IsUnlocked() and "Lock" or "Unlock")
         testBtn:SetText(ns.IsTesting() and "Stop test" or "Test")
     end

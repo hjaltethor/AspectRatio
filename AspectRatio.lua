@@ -12,9 +12,10 @@ local SOUND_THROTTLE = 10
 
 local DEFAULTS = {
     combatOnly = false, sound = true, hideMounted = true, point = "CENTER", x = 0, y = 150, scale = 1,
-    clickCast = true,
+    clickCast = true, blink = true, showText = true, showBorder = true, alpha = 1,
 }
 local MIN_SCALE, MAX_SCALE = 0.5, 2
+local MIN_ALPHA = 0.25
 
 -- Per-content choice: "any", "off", or a localized aspect name.
 local CONTEXTS = {
@@ -113,8 +114,6 @@ fade:SetToAlpha(0.2)
 fade:SetDuration(0.5)
 fade:SetSmoothing("IN_OUT")
 
-frame:SetScript("OnShow", function() pulse:Play() end)
-frame:SetScript("OnHide", function() pulse:Stop() end)
 
 -- Secure click-to-cast overlay. Kept separate (and anchored to UIParent, not the reminder)
 -- so the reminder itself stays unprotected and can still show/hide in combat.
@@ -133,6 +132,32 @@ castButton:SetScript("OnEnter", function(self)
     GameTooltip:Show()
 end)
 castButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+local function ApplyAppearance()
+    if not db then return end
+    frame:SetAlpha(db.alpha)
+    border:SetShown(db.showBorder)
+    label:SetShown(db.showText or unlocked)
+    if db.blink and db.showBorder and frame:IsShown() then
+        if not pulse:IsPlaying() then pulse:Play() end
+    else
+        pulse:Stop()
+    end
+    if not InCombatLockdown() then castButton:SetAlpha(db.alpha) end
+end
+
+frame:SetScript("OnShow", ApplyAppearance)
+frame:SetScript("OnHide", function() pulse:Stop() end)
+
+local function ClampAlpha(alpha)
+    alpha = tonumber(alpha) or DEFAULTS.alpha
+    return math.min(1, math.max(MIN_ALPHA, alpha))
+end
+
+local function SetAlpha(alpha)
+    db.alpha = ClampAlpha(alpha)
+    ApplyAppearance()
+end
 
 local function ApplyPosition()
     frame:SetScale(db.scale)
@@ -342,6 +367,7 @@ end
 
 local function Update()
     if not db then return end
+    ApplyAppearance()
     if unlocked or testing then
         icon:SetTexture(bestIcon)
         label:SetText(unlocked and "Drag to move\n/aspectratio lock" or "No Aspect!")
@@ -390,6 +416,8 @@ ns.SetUnlocked = SetUnlocked
 ns.ResetPosition = ResetPosition
 ns.SetScale = SetScale
 ns.MIN_SCALE, ns.MAX_SCALE = MIN_SCALE, MAX_SCALE
+ns.SetAlpha = SetAlpha
+ns.MIN_ALPHA = MIN_ALPHA
 ns.GetKnownAspects = function() return knownList end
 ns.IsUnlocked = function() return unlocked end
 ns.IsTesting = function() return testing end
@@ -413,6 +441,7 @@ frame:SetScript("OnEvent", function(self, event, ...)
             if db[k] == nil then db[k] = v end
         end
         db.scale = ClampScale(db.scale)
+        db.alpha = ClampAlpha(db.alpha)
         db.clickAspect = nil
         if type(db.aspects) ~= "table" then db.aspects = {} end
         for _, ctx in ipairs(CONTEXTS) do
@@ -514,7 +543,7 @@ SlashCmdList.ASPECTRATIO = function(msg)
         Print("/aspectratio combat - only remind in combat (" .. OnOff(db.combatOnly) .. ")")
         Print("/aspectratio sound - toggle warning sound (" .. OnOff(db.sound) .. ")")
         Print("/aspectratio mount - hide while mounted (" .. OnOff(db.hideMounted) .. ")")
-        Print("/aspectratio click - click the reminder to cast, out of combat (" .. OnOff(db.clickCast) .. ")")
+        Print("/aspectratio click - click the reminder to cast your last used aspect, or the one required here, out of combat (" .. OnOff(db.clickCast) .. ")")
         Print("/aspectratio test - toggle test display")
         Print(("/aspectratio scale <%d-%d> - resize the reminder (%d%%)"):format(
             MIN_SCALE * 100, MAX_SCALE * 100, math.floor(db.scale * 100 + 0.5)))
