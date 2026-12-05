@@ -10,7 +10,10 @@ local ASPECT_NAMES_EN = {
 local FALLBACK_ICON = "Interface\\Icons\\Spell_Nature_RavenForm"
 local SOUND_THROTTLE = 10
 
-local DEFAULTS = { combatOnly = false, sound = true, hideMounted = true, point = "CENTER", x = 0, y = 150, scale = 1 }
+local DEFAULTS = {
+    combatOnly = false, sound = true, hideMounted = true, point = "CENTER", x = 0, y = 150, scale = 1,
+    clickCast = true, clickAspect = "auto",
+}
 local MIN_SCALE, MAX_SCALE = 0.5, 2
 
 -- Per-content choice: "any", "off", or a localized aspect name.
@@ -32,6 +35,7 @@ local cachedActive
 local shown = false
 local lastSound = 0
 local unlocked, testing = false, false
+local inCombat = false
 
 local function Readable(v)
     return not (issecretvalue and issecretvalue(v))
@@ -111,6 +115,36 @@ fade:SetSmoothing("IN_OUT")
 
 frame:SetScript("OnShow", function() pulse:Play() end)
 frame:SetScript("OnHide", function() pulse:Stop() end)
+
+-- Secure click-to-cast overlay. Kept separate (and anchored to UIParent, not the reminder)
+-- so the reminder itself stays unprotected and can still show/hide in combat.
+local castButton = CreateFrame("Button", "AspectRatioCastButton", UIParent, "SecureActionButtonTemplate")
+castButton:SetSize(56, 56)
+castButton:SetFrameStrata("MEDIUM")
+castButton:SetFrameLevel(frame:GetFrameLevel() + 5)
+castButton:SetClampedToScreen(true)
+castButton:RegisterForClicks("AnyUp", "AnyDown")
+castButton:SetAttribute("type", "spell")
+castButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+castButton:Hide()
+castButton:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText("Click to cast " .. tostring(self:GetAttribute("spell")))
+    GameTooltip:Show()
+end)
+castButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+local function ApplyPosition()
+    frame:SetScale(db.scale)
+    frame:ClearAllPoints()
+    frame:SetPoint(db.point, UIParent, db.point, db.x, db.y)
+    if not InCombatLockdown() then
+        castButton:SetScale(db.scale)
+        castButton:ClearAllPoints()
+        castButton:SetPoint(db.point, UIParent, db.point, db.x, db.y)
+    end
+end
+
 frame:SetScript("OnDragStart", function(self)
     if unlocked then self:StartMoving() end
 end)
@@ -118,12 +152,18 @@ frame:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
     local point, _, _, x, y = self:GetPoint()
     db.point, db.x, db.y = point, x, y
+    ApplyPosition()
 end)
 
-local function ApplyPosition()
-    frame:SetScale(db.scale)
-    frame:ClearAllPoints()
-    frame:SetPoint(db.point, UIParent, db.point, db.x, db.y)
+-- Protected frames can only be changed out of combat; PLAYER_REGEN_DISABLED hides it before lockdown.
+local function SyncCastButton(spell)
+    if InCombatLockdown() then return end
+    if inCombat or unlocked or not (spell and db.clickCast and frame:IsShown()) then
+        castButton:Hide()
+        return
+    end
+    if castButton:GetAttribute("spell") ~= spell then castButton:SetAttribute("spell", spell) end
+    castButton:Show()
 end
 
 -- Offset from the frame's anchor point to its center, in unscaled frame units.
@@ -270,6 +310,12 @@ local function ResolveChoice(choice)
     return "any"
 end
 
+-- Aspect cast when clicking a "No Aspect!" reminder; "auto" or unknown picks the first known (Hawk first).
+local function ClickAspect()
+    if knownByName[db.clickAspect] then return db.clickAspect end
+    return knownList[1] and knownList[1].name
+end
+
 ---------------------------------------------------------------------------
 -- Update loop
 ---------------------------------------------------------------------------
@@ -295,6 +341,7 @@ local function Update()
         icon:SetTexture(bestIcon)
         label:SetText(unlocked and "Drag to move\n/aspect lock" or "No Aspect!")
         frame:Show()
+        SyncCastButton(not unlocked and ClickAspect())
         return
     end
 
@@ -315,6 +362,7 @@ local function Update()
         label:SetText("Use " .. desired)
     end
     frame:SetShown(remind)
+    SyncCastButton(remind and (desired == "any" and ClickAspect() or desired))
 end
 
 local function SetUnlocked(value)
@@ -338,6 +386,8 @@ ns.ResetPosition = ResetPosition
 ns.SetScale = SetScale
 ns.MIN_SCALE, ns.MAX_SCALE = MIN_SCALE, MAX_SCALE
 ns.GetKnownAspects = function() return knownList end
+ns.IsKnownAspect = function(name) return knownByName[name] ~= nil end
+ns.ClickAspect = ClickAspect
 ns.IsUnlocked = function() return unlocked end
 ns.IsTesting = function() return testing end
 ns.SetTesting = function(value) testing = value; Update() end
@@ -365,6 +415,7 @@ frame:SetScript("OnEvent", function(self, event, ...)
             if db.aspects[ctx.key] == nil then db.aspects[ctx.key] = ctx.default end
         end
         ns.db = db
+        inCombat = InCombatLockdown()
         ApplyPosition()
         RefreshKnownAspects()
         ns.CreateOptions()
@@ -391,6 +442,12 @@ frame:SetScript("OnEvent", function(self, event, ...)
         if name then cachedActive = name end
     elseif event == "PLAYER_DEAD" then
         cachedActive = false
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        inCombat = true
+        if not InCombatLockdown() then castButton:Hide() end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        inCombat = false
+        ApplyPosition()
     end
     Update()
 end)
@@ -429,6 +486,9 @@ SlashCmdList.ASPECTRATIO = function(msg)
     elseif cmd == "mount" then
         db.hideMounted = not db.hideMounted
         Print("hide while mounted: " .. OnOff(db.hideMounted))
+    elseif cmd == "click" then
+        db.clickCast = not db.clickCast
+        Print("click to cast (out of combat): " .. OnOff(db.clickCast))
     elseif cmd == "test" then
         testing = not testing
         Print("test mode: " .. OnOff(testing))
@@ -451,6 +511,7 @@ SlashCmdList.ASPECTRATIO = function(msg)
         Print("/aspect combat - only remind in combat (" .. OnOff(db.combatOnly) .. ")")
         Print("/aspect sound - toggle warning sound (" .. OnOff(db.sound) .. ")")
         Print("/aspect mount - hide while mounted (" .. OnOff(db.hideMounted) .. ")")
+        Print("/aspect click - click the reminder to cast, out of combat (" .. OnOff(db.clickCast) .. ")")
         Print("/aspect test - toggle test display")
         Print(("/aspect scale <%d-%d> - resize the reminder (%d%%)"):format(
             MIN_SCALE * 100, MAX_SCALE * 100, math.floor(db.scale * 100 + 0.5)))

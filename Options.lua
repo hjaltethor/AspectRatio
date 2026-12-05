@@ -66,6 +66,7 @@ function ns.CreateOptions()
     Checkbox("Only remind in combat", "combatOnly")
     Checkbox("Play warning sound", "sound")
     Checkbox("Hide while mounted", "hideMounted")
+    Checkbox("Click the reminder to cast the aspect (out of combat)", "clickCast")
 
     local nextTop = checkTop - #checkboxes * 28 - 12
     local slider, refreshing
@@ -91,6 +92,34 @@ function ns.CreateOptions()
         end, panel)
         nextTop = nextTop - 36
     end
+
+    local clickLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    clickLabel:SetPoint("TOPLEFT", current, "BOTTOMLEFT", 0, nextTop - 8)
+    clickLabel:SetWidth(180)
+    clickLabel:SetJustifyH("LEFT")
+    clickLabel:SetText("Click-cast for \"No Aspect!\"")
+
+    local clickDropdown = CreateFrame("DropdownButton", nil, panel, "WowStyle1DropdownTemplate")
+    clickDropdown:SetPoint("LEFT", clickLabel, "RIGHT", 10, 0)
+    clickDropdown:SetWidth(240)
+    clickDropdown:SetupMenu(function(_, root)
+        local function IsSelected(value)
+            return (ns.IsKnownAspect(db.clickAspect) and db.clickAspect or "auto") == value
+        end
+        local function SetSelected(value)
+            db.clickAspect = value
+            ns.Update()
+        end
+        local known = ns.GetKnownAspects()
+        local auto = known[1] and ("Automatic (%s)"):format(known[1].name) or "Automatic"
+        root:CreateRadio(auto, IsSelected, SetSelected, "auto")
+        root:CreateDivider()
+        for _, aspect in ipairs(known) do
+            root:CreateRadio(("|T%s:16|t %s"):format(aspect.icon, aspect.name), IsSelected, SetSelected, aspect.name)
+        end
+    end)
+    dropdowns[#dropdowns + 1] = clickDropdown
+    nextTop = nextTop - 36
 
     local Refresh
     local buttonTop = nextTop
