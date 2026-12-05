@@ -16,6 +16,9 @@ local DEFAULTS = {
 }
 local MIN_SCALE, MAX_SCALE = 0.5, 2
 local MIN_ALPHA = 0.25
+local BORDER_ALPHA = 0.9
+-- Stored as { r, g, b } tables in AspectRatioDB; default white.
+local COLOR_KEYS = { "textColor", "borderColor" }
 
 -- Per-content choice: "any", "off", or a localized aspect name.
 local CONTEXTS = {
@@ -95,7 +98,7 @@ frame:Hide()
 local border = frame:CreateTexture(nil, "BACKGROUND")
 border:SetPoint("TOPLEFT", -3, 3)
 border:SetPoint("BOTTOMRIGHT", 3, -3)
-border:SetColorTexture(1, 0.2, 0.1, 0.9)
+border:SetColorTexture(1, 1, 1, BORDER_ALPHA)
 
 local icon = frame:CreateTexture(nil, "ARTWORK")
 icon:SetAllPoints()
@@ -104,7 +107,7 @@ icon:SetTexture(FALLBACK_ICON)
 
 local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 label:SetPoint("TOP", frame, "BOTTOM", 0, -6)
-label:SetTextColor(1, 0.3, 0.2)
+label:SetTextColor(1, 1, 1)
 
 local pulse = border:CreateAnimationGroup()
 pulse:SetLooping("BOUNCE")
@@ -136,6 +139,9 @@ castButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 local function ApplyAppearance()
     if not db then return end
     frame:SetAlpha(db.alpha)
+    local tc, bc = db.textColor, db.borderColor
+    label:SetTextColor(tc.r, tc.g, tc.b)
+    border:SetColorTexture(bc.r, bc.g, bc.b, BORDER_ALPHA)
     border:SetShown(db.showBorder)
     label:SetShown(db.showText or unlocked)
     if db.blink and db.showBorder and frame:IsShown() then
@@ -156,6 +162,24 @@ end
 
 local function SetAlpha(alpha)
     db.alpha = ClampAlpha(alpha)
+    ApplyAppearance()
+end
+
+local function Channel(v)
+    v = tonumber(v)
+    return v and math.min(1, math.max(0, v))
+end
+
+local function ValidColor(c)
+    if type(c) == "table" then
+        local r, g, b = Channel(c.r), Channel(c.g), Channel(c.b)
+        if r and g and b then return { r = r, g = g, b = b } end
+    end
+    return { r = 1, g = 1, b = 1 }
+end
+
+local function SetColor(key, r, g, b)
+    db[key] = ValidColor({ r = r, g = g, b = b })
     ApplyAppearance()
 end
 
@@ -341,6 +365,11 @@ local function ClickAspect()
     return knownList[1] and knownList[1].name
 end
 
+-- Icon for "No Aspect!": the aspect a click would cast.
+local function ClickIcon()
+    return knownByName[ClickAspect()] or bestIcon
+end
+
 local function SetActive(active)
     cachedActive = active
     if type(active) == "string" then db.lastAspect = active end
@@ -369,7 +398,7 @@ local function Update()
     if not db then return end
     ApplyAppearance()
     if unlocked or testing then
-        icon:SetTexture(bestIcon)
+        icon:SetTexture(ClickIcon())
         label:SetText(unlocked and "Drag to move\n/aspectratio lock" or "No Aspect!")
         frame:Show()
         SyncCastButton(not unlocked and ClickAspect())
@@ -386,7 +415,7 @@ local function Update()
     end
     shown = remind
     if desired == "any" then
-        icon:SetTexture(bestIcon)
+        icon:SetTexture(ClickIcon())
         label:SetText("No Aspect!")
     elseif desired then
         icon:SetTexture(knownByName[desired])
@@ -418,6 +447,7 @@ ns.SetScale = SetScale
 ns.MIN_SCALE, ns.MAX_SCALE = MIN_SCALE, MAX_SCALE
 ns.SetAlpha = SetAlpha
 ns.MIN_ALPHA = MIN_ALPHA
+ns.SetColor = SetColor
 ns.GetKnownAspects = function() return knownList end
 ns.IsUnlocked = function() return unlocked end
 ns.IsTesting = function() return testing end
@@ -442,6 +472,7 @@ frame:SetScript("OnEvent", function(self, event, ...)
         end
         db.scale = ClampScale(db.scale)
         db.alpha = ClampAlpha(db.alpha)
+        for _, key in ipairs(COLOR_KEYS) do db[key] = ValidColor(db[key]) end
         db.clickAspect = nil
         if type(db.aspects) ~= "table" then db.aspects = {} end
         for _, ctx in ipairs(CONTEXTS) do

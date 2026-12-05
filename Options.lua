@@ -83,7 +83,67 @@ function ns.CreateOptions()
     Checkbox("Show border", "showBorder", 0)
     local blinkCheckbox = Checkbox("Blink", "blink", 140)
     Checkbox("Show text", "showText", 280)
-    y = y - 40
+    y = y - 34
+
+    local function OpenColorPicker(color, onChange)
+        local prev = { r = color.r, g = color.g, b = color.b }
+        local function Apply()
+            local r, g, b = ColorPickerFrame:GetColorRGB()
+            onChange(r, g, b)
+        end
+        local function Cancel(previous)
+            local p = type(previous) == "table" and previous.r and previous or prev
+            onChange(p.r, p.g, p.b)
+        end
+        if ColorPickerFrame.SetupColorPickerAndShow then
+            ColorPickerFrame:SetupColorPickerAndShow({
+                r = prev.r, g = prev.g, b = prev.b, hasOpacity = false,
+                swatchFunc = Apply, cancelFunc = Cancel,
+            })
+        else
+            -- Older API: clear callbacks before SetColorRGB so another addon's func isn't fired.
+            ColorPickerFrame:Hide()
+            ColorPickerFrame.func, ColorPickerFrame.opacityFunc, ColorPickerFrame.cancelFunc = nil, nil, nil
+            ColorPickerFrame.hasOpacity = false
+            ColorPickerFrame.previousValues = prev
+            ColorPickerFrame:SetColorRGB(prev.r, prev.g, prev.b)
+            ColorPickerFrame.func, ColorPickerFrame.cancelFunc = Apply, Cancel
+            ShowUIPanel(ColorPickerFrame)
+        end
+    end
+
+    local swatches = {}
+    local function ColorSwatch(text, key, x)
+        local btn = CreateFrame("Button", nil, panel)
+        btn:SetSize(20, 20)
+        btn:SetPoint("TOPLEFT", current, "BOTTOMLEFT", x + 2, y)
+        local edge = btn:CreateTexture(nil, "BACKGROUND")
+        edge:SetAllPoints()
+        edge:SetColorTexture(0.6, 0.6, 0.6)
+        btn.color = btn:CreateTexture(nil, "ARTWORK")
+        btn.color:SetPoint("TOPLEFT", 2, -2)
+        btn.color:SetPoint("BOTTOMRIGHT", -2, 2)
+        local swatchLabel = btn:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        swatchLabel:SetPoint("LEFT", btn, "RIGHT", 8, 0)
+        swatchLabel:SetText(text)
+        btn.Update = function()
+            local c = db[key]
+            btn.color:SetColorTexture(c.r, c.g, c.b)
+        end
+        btn:SetScript("OnClick", function()
+            OpenColorPicker(db[key], function(r, g, b)
+                ns.SetColor(key, r, g, b)
+                btn.Update()
+            end)
+        end)
+        swatches[#swatches + 1] = btn
+    end
+    if ColorPickerFrame then
+        ColorSwatch("Text color", "textColor", 0)
+        ColorSwatch("Border color", "borderColor", 140)
+        y = y - 28
+    end
+    y = y - 6
 
     local sliders, refreshing = {}, false
     local function Slider(text, minPct, maxPct, get, set)
@@ -135,6 +195,7 @@ function ns.CreateOptions()
         for _, cb in ipairs(checkboxes) do cb:SetChecked(db[cb.key]) end
         blinkCheckbox:SetEnabled(db.showBorder)
         blinkCheckbox.label:SetFontObject(db.showBorder and GameFontHighlight or GameFontDisable)
+        for _, swatch in ipairs(swatches) do swatch.Update() end
         refreshing = true
         for _, slider in ipairs(sliders) do slider:SetValue(slider.get() * 100) end
         refreshing = false
