@@ -359,13 +359,13 @@ local function ResolveChoice(choice)
     return "any"
 end
 
--- Aspect cast when clicking a "No Aspect!" reminder: the last one used, else the first known (Hawk first).
+-- Aspect cast when clicking a "No Aspect" reminder: the last one used, else the first known (Hawk first).
 local function ClickAspect()
     if knownByName[db.lastAspect] then return db.lastAspect end
     return knownList[1] and knownList[1].name
 end
 
--- Icon for "No Aspect!": the aspect a click would cast.
+-- Icon for "No Aspect": the aspect a click would cast.
 local function ClickIcon()
     return knownByName[ClickAspect()] or bestIcon
 end
@@ -399,7 +399,7 @@ local function Update()
     ApplyAppearance()
     if unlocked or testing then
         icon:SetTexture(ClickIcon())
-        label:SetText(unlocked and "Drag to move\n/aspectratio lock" or "No Aspect!")
+        label:SetText(unlocked and "Drag to move\n/aspectratio lock" or "No Aspect")
         frame:Show()
         SyncCastButton(not unlocked and ClickAspect())
         return
@@ -416,7 +416,7 @@ local function Update()
     shown = remind
     if desired == "any" then
         icon:SetTexture(ClickIcon())
-        label:SetText("No Aspect!")
+        label:SetText("No Aspect")
     elseif desired then
         icon:SetTexture(knownByName[desired])
         label:SetText("Use " .. desired)
