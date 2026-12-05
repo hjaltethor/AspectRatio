@@ -138,40 +138,82 @@ function ns.CreateOptions()
         end)
         swatches[#swatches + 1] = btn
     end
+    -- Two-column rows below the checkboxes; COL2 keeps the second column inside the ~665px canvas.
+    local COL2, LABEL_WIDTH, CONTROL_WIDTH = 316, 64, 190
+    local function RowLabel(text, x, dy)
+        local rowLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        rowLabel:SetPoint("TOPLEFT", current, "BOTTOMLEFT", x, y - dy)
+        rowLabel:SetSize(LABEL_WIDTH, 20)
+        rowLabel:SetJustifyH("LEFT")
+        rowLabel:SetText(text)
+        return rowLabel
+    end
+    local function Dropdown(text, x, dy, setup)
+        local dropdown = CreateFrame("DropdownButton", nil, panel, "WowStyle1DropdownTemplate")
+        dropdown:SetPoint("LEFT", RowLabel(text, x, dy), "RIGHT", 6, 0)
+        dropdown:SetWidth(CONTROL_WIDTH)
+        dropdown:SetupMenu(setup)
+        dropdowns[#dropdowns + 1] = dropdown
+        return dropdown
+    end
+
     if ColorPickerFrame then
         ColorSwatch("Text color", "textColor", 0)
         ColorSwatch("Border color", "borderColor", 140)
-        y = y - 28
     end
-    y = y - 6
+    Dropdown("Outline", COL2, 0, function(_, root)
+        local function IsSelected(value) return db.outline == value end
+        local function SetSelected(value) ns.SetOutline(value) end
+        root:CreateRadio("None", IsSelected, SetSelected, "NONE")
+        root:CreateRadio("Outline", IsSelected, SetSelected, "OUTLINE")
+        root:CreateRadio("Thick outline", IsSelected, SetSelected, "THICKOUTLINE")
+    end)
+    y = y - 34
+
+    local function NormPath(path) return type(path) == "string" and path:gsub("/", "\\"):lower() or nil end
+    -- Rebuilt each time the menu opens so fonts registered later via LibSharedMedia show up.
+    local fontDropdown = Dropdown("Font", 0, 8, function(_, root)
+        local function IsSelected(font)
+            if not font then return not db.font end
+            return NormPath(db.font) == NormPath(font.path)
+        end
+        local function SetSelected(font)
+            if font then ns.SetFont(font.path, font.lsm and font.name or nil) else ns.SetFont(false) end
+        end
+        if root.SetScrollMode then root:SetScrollMode(400) end
+        root:CreateRadio("Default", IsSelected, SetSelected, false)
+        for _, font in ipairs(ns.GetFonts()) do
+            root:CreateRadio(font.name, IsSelected, SetSelected, font)
+        end
+    end)
+    -- Only shown when nothing matches, i.e. the saved font is unavailable and the default is used.
+    if fontDropdown.SetDefaultText then fontDropdown:SetDefaultText("Unavailable (using default)") end
 
     local sliders, refreshing = {}, false
-    local function Slider(text, minPct, maxPct, get, set)
+    local function Percent(value) return ("%d%%"):format(math.floor(value + 0.5)) end
+    local function Slider(text, x, minValue, maxValue, steps, get, set, format)
         if not MinimalSliderWithSteppersMixin then return end
-        local sliderLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-        sliderLabel:SetPoint("TOPLEFT", current, "BOTTOMLEFT", 0, y - 8)
-        sliderLabel:SetWidth(180)
-        sliderLabel:SetJustifyH("LEFT")
-        sliderLabel:SetText(text)
-
         local slider = CreateFrame("Frame", nil, panel, "MinimalSliderWithSteppersTemplate")
-        slider:SetPoint("LEFT", sliderLabel, "RIGHT", 10, 0)
-        slider:SetWidth(240)
+        slider:SetPoint("LEFT", RowLabel(text, x, 8), "RIGHT", 6, 0)
+        slider:SetWidth(CONTROL_WIDTH)
         local Label = MinimalSliderWithSteppersMixin.Label
-        slider:Init(get() * 100, minPct, maxPct, (maxPct - minPct) / 5, {
-            [Label.Right] = CreateMinimalSliderFormatter(Label.Right, function(value)
-                return ("%d%%"):format(math.floor(value + 0.5))
-            end),
+        slider:Init(get(), minValue, maxValue, steps, {
+            [Label.Right] = CreateMinimalSliderFormatter(Label.Right, format),
         })
         slider:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, value)
-            if not refreshing then set(math.floor(value + 0.5) / 100) end
+            if not refreshing then set(math.floor(value + 0.5)) end
         end, slider)
         slider.get = get
         sliders[#sliders + 1] = slider
-        y = y - 36
     end
-    Slider("Size", ns.MIN_SCALE * 100, ns.MAX_SCALE * 100, function() return db.scale end, ns.SetScale)
-    Slider("Opacity", ns.MIN_ALPHA * 100, 100, function() return db.alpha end, ns.SetAlpha)
+    Slider("Text size", COL2, ns.MIN_FONT_SIZE, ns.MAX_FONT_SIZE, ns.MAX_FONT_SIZE - ns.MIN_FONT_SIZE,
+        function() return db.fontSize end, ns.SetFontSize, function(value) return tostring(math.floor(value + 0.5)) end)
+    y = y - 36
+    Slider("Size", 0, ns.MIN_SCALE * 100, ns.MAX_SCALE * 100, (ns.MAX_SCALE - ns.MIN_SCALE) * 20,
+        function() return db.scale * 100 end, function(value) ns.SetScale(value / 100) end, Percent)
+    Slider("Opacity", COL2, ns.MIN_ALPHA * 100, 100, (1 - ns.MIN_ALPHA) * 20,
+        function() return db.alpha * 100 end, function(value) ns.SetAlpha(value / 100) end, Percent)
+    y = y - 36
 
     local buttonTop = y
     local function Button(text, x, onClick)
@@ -197,7 +239,7 @@ function ns.CreateOptions()
         blinkCheckbox.label:SetFontObject(db.showBorder and GameFontHighlight or GameFontDisable)
         for _, swatch in ipairs(swatches) do swatch.Update() end
         refreshing = true
-        for _, slider in ipairs(sliders) do slider:SetValue(slider.get() * 100) end
+        for _, slider in ipairs(sliders) do slider:SetValue(slider.get()) end
         refreshing = false
         unlockBtn:SetText(ns.IsUnlocked() and "Lock" or "Unlock")
         testBtn:SetText(ns.IsTesting() and "Stop test" or "Test")

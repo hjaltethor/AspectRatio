@@ -109,6 +109,29 @@ local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 label:SetPoint("TOP", frame, "BOTTOM", 0, -6)
 label:SetTextColor(1, 1, 1)
 
+-- The client's own font for the label; used for "Default" and whenever a saved font is unavailable.
+local DEFAULT_FONT, DEFAULT_FONT_SIZE, DEFAULT_FONT_FLAGS = label:GetFont()
+DEFAULT_FONT = type(DEFAULT_FONT) == "string" and DEFAULT_FONT or "Fonts\\FRIZQT__.TTF"
+DEFAULT_FONT_SIZE = math.floor((tonumber(DEFAULT_FONT_SIZE) or 16) + 0.5)
+DEFAULT_FONT_FLAGS = type(DEFAULT_FONT_FLAGS) == "string" and DEFAULT_FONT_FLAGS or ""
+local MIN_FONT_SIZE = math.min(8, DEFAULT_FONT_SIZE)
+local MAX_FONT_SIZE = math.max(32, DEFAULT_FONT_SIZE)
+local OUTLINES = { NONE = true, OUTLINE = true, THICKOUTLINE = true }
+local function OutlineOf(flags)
+    if flags:find("THICKOUTLINE") then return "THICKOUTLINE" end
+    if flags:find("OUTLINE") then return "OUTLINE" end
+    return "NONE"
+end
+DEFAULTS.font = false
+DEFAULTS.fontSize = DEFAULT_FONT_SIZE
+DEFAULTS.outline = OutlineOf(DEFAULT_FONT_FLAGS)
+local BUILTIN_FONTS = {
+    { name = "Friz Quadrata", path = "Fonts\\FRIZQT__.TTF" },
+    { name = "Arial Narrow", path = "Fonts\\ARIALN.TTF" },
+    { name = "Morpheus", path = "Fonts\\MORPHEUS.TTF" },
+    { name = "Skurri", path = "Fonts\\SKURRI.TTF" },
+}
+
 local pulse = border:CreateAnimationGroup()
 pulse:SetLooping("BOUNCE")
 local fade = pulse:CreateAnimation("Alpha")
@@ -152,6 +175,66 @@ castButton:SetScript("OnEnter", ShowCastTooltip)
 castButton:SetScript("OnLeave", HideCastTooltip)
 castButton:SetScript("OnHide", HideCastTooltip)
 
+-- Optional: fonts other addons registered with LibSharedMedia-3.0.
+local function GetLSM()
+    return LibStub and LibStub("LibSharedMedia-3.0", true)
+end
+
+local function NormPath(path)
+    return type(path) == "string" and path:gsub("/", "\\"):lower() or nil
+end
+
+-- Built-in fonts plus LSM fonts, de-duplicated by path. Built on demand, as LSM fonts can register late.
+local function GetFonts()
+    local list, seen = {}, {}
+    local function Add(name, path, lsm)
+        local key = NormPath(path)
+        if key and not seen[key] and type(name) == "string" then
+            seen[key] = true
+            list[#list + 1] = { name = name, path = path, lsm = lsm }
+        end
+    end
+    for _, f in ipairs(BUILTIN_FONTS) do Add(f.name, f.path) end
+    local LSM = GetLSM()
+    if LSM then
+        local fonts = SafeCall(LSM.HashTable, LSM, "font")
+        local names = SafeCall(LSM.List, LSM, "font")
+        if type(fonts) == "table" and type(names) == "table" then
+            for _, name in ipairs(names) do Add(name, fonts[name], true) end
+        end
+    end
+    return list
+end
+
+-- Path to use for the saved font, or the default when it's no longer available (e.g. LSM addon removed).
+local function ResolveFont()
+    local path = db.font
+    if type(path) ~= "string" then return DEFAULT_FONT end
+    local LSM = GetLSM()
+    if LSM and type(db.fontName) == "string" then
+        local fetched = SafeCall(LSM.Fetch, LSM, "font", db.fontName, true)
+        if type(fetched) == "string" then return fetched end
+    end
+    local key = NormPath(path)
+    for _, f in ipairs(GetFonts()) do
+        if NormPath(f.path) == key then return f.path end
+    end
+    return DEFAULT_FONT
+end
+
+local appliedFont
+local function ApplyFont()
+    local path = ResolveFont()
+    local flags = db.outline == DEFAULTS.outline and DEFAULT_FONT_FLAGS or (db.outline == "NONE" and "" or db.outline)
+    local key = path .. "|" .. db.fontSize .. "|" .. flags
+    if key == appliedFont then return end
+    appliedFont = key
+    local ok, result = pcall(label.SetFont, label, path, db.fontSize, flags)
+    if not ok or result == false or not label:GetFont() then
+        label:SetFont(DEFAULT_FONT, db.fontSize, flags)
+    end
+end
+
 local function ApplyAppearance()
     if not db then return end
     frame:SetAlpha(db.alpha)
@@ -160,6 +243,7 @@ local function ApplyAppearance()
     border:SetColorTexture(bc.r, bc.g, bc.b, BORDER_ALPHA)
     border:SetShown(db.showBorder)
     label:SetShown(db.showText or unlocked)
+    ApplyFont()
     if db.blink and db.showBorder and frame:IsShown() then
         if not pulse:IsPlaying() then pulse:Play() end
     else
@@ -196,6 +280,28 @@ end
 
 local function SetColor(key, r, g, b)
     db[key] = ValidColor({ r = r, g = g, b = b })
+    ApplyAppearance()
+end
+
+local function ClampFontSize(size)
+    size = math.floor((tonumber(size) or DEFAULTS.fontSize) + 0.5)
+    return math.min(MAX_FONT_SIZE, math.max(MIN_FONT_SIZE, size))
+end
+
+-- path false = the client's default font; name is the LSM name, if any.
+local function SetFont(path, name)
+    db.font = type(path) == "string" and path or false
+    db.fontName = db.font and name or nil
+    ApplyAppearance()
+end
+
+local function SetFontSize(size)
+    db.fontSize = ClampFontSize(size)
+    ApplyAppearance()
+end
+
+local function SetOutline(outline)
+    db.outline = OUTLINES[outline] and outline or DEFAULTS.outline
     ApplyAppearance()
 end
 
@@ -469,6 +575,11 @@ ns.MIN_SCALE, ns.MAX_SCALE = MIN_SCALE, MAX_SCALE
 ns.SetAlpha = SetAlpha
 ns.MIN_ALPHA = MIN_ALPHA
 ns.SetColor = SetColor
+ns.GetFonts = GetFonts
+ns.SetFont = SetFont
+ns.SetFontSize = SetFontSize
+ns.SetOutline = SetOutline
+ns.MIN_FONT_SIZE, ns.MAX_FONT_SIZE = MIN_FONT_SIZE, MAX_FONT_SIZE
 ns.GetKnownAspects = function() return knownList end
 ns.IsUnlocked = function() return unlocked end
 ns.IsTesting = function() return testing end
@@ -494,6 +605,9 @@ frame:SetScript("OnEvent", function(self, event, ...)
         db.scale = ClampScale(db.scale)
         db.alpha = ClampAlpha(db.alpha)
         for _, key in ipairs(COLOR_KEYS) do db[key] = ValidColor(db[key]) end
+        db.fontSize = ClampFontSize(db.fontSize)
+        if not OUTLINES[db.outline] then db.outline = DEFAULTS.outline end
+        if type(db.font) ~= "string" then db.font, db.fontName = false, nil end
         db.clickAspect = nil
         if type(db.aspects) ~= "table" then db.aspects = {} end
         for _, ctx in ipairs(CONTEXTS) do
