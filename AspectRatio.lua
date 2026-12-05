@@ -339,7 +339,7 @@ local function Update()
     if not db then return end
     if unlocked or testing then
         icon:SetTexture(bestIcon)
-        label:SetText(unlocked and "Drag to move\n/aspect lock" or "No Aspect!")
+        label:SetText(unlocked and "Drag to move\n/aspectratio lock" or "No Aspect!")
         frame:Show()
         SyncCastButton(not unlocked and ClickAspect())
         return
@@ -461,8 +461,7 @@ end
 
 local function OnOff(v) return v and "|cff00ff00on|r" or "|cffff0000off|r" end
 
-SLASH_ASPECTRATIO1 = "/aspect"
-SLASH_ASPECTRATIO2 = "/aspectratio"
+SLASH_ASPECTRATIO1 = "/aspectratio"
 SlashCmdList.ASPECTRATIO = function(msg)
     if not db then
         Print("only active on hunters.")
@@ -473,7 +472,7 @@ SlashCmdList.ASPECTRATIO = function(msg)
         ns.OpenOptions()
     elseif cmd == "unlock" then
         SetUnlocked(true)
-        Print("unlocked. Drag the icon, then type /aspect lock.")
+        Print("unlocked. Drag the icon, then type /aspectratio lock.")
     elseif cmd == "lock" then
         SetUnlocked(false)
         Print("locked.")
@@ -498,7 +497,7 @@ SlashCmdList.ASPECTRATIO = function(msg)
             SetScale(math.floor(pct + 0.5) / 100)
             Print(("scale: %d%%"):format(math.floor(db.scale * 100 + 0.5)))
         else
-            Print(("usage: /aspect scale <%d-%d> (currently %d%%)"):format(
+            Print(("usage: /aspectratio scale <%d-%d> (currently %d%%)"):format(
                 MIN_SCALE * 100, MAX_SCALE * 100, math.floor(db.scale * 100 + 0.5)))
         end
     elseif cmd == "reset" then
@@ -506,16 +505,16 @@ SlashCmdList.ASPECTRATIO = function(msg)
         Print("position reset.")
     else
         Print("commands:")
-        Print("/aspect - open options")
-        Print("/aspect unlock | lock - move the reminder")
-        Print("/aspect combat - only remind in combat (" .. OnOff(db.combatOnly) .. ")")
-        Print("/aspect sound - toggle warning sound (" .. OnOff(db.sound) .. ")")
-        Print("/aspect mount - hide while mounted (" .. OnOff(db.hideMounted) .. ")")
-        Print("/aspect click - click the reminder to cast, out of combat (" .. OnOff(db.clickCast) .. ")")
-        Print("/aspect test - toggle test display")
-        Print(("/aspect scale <%d-%d> - resize the reminder (%d%%)"):format(
+        Print("/aspectratio - open options")
+        Print("/aspectratio unlock | lock - move the reminder")
+        Print("/aspectratio combat - only remind in combat (" .. OnOff(db.combatOnly) .. ")")
+        Print("/aspectratio sound - toggle warning sound (" .. OnOff(db.sound) .. ")")
+        Print("/aspectratio mount - hide while mounted (" .. OnOff(db.hideMounted) .. ")")
+        Print("/aspectratio click - click the reminder to cast, out of combat (" .. OnOff(db.clickCast) .. ")")
+        Print("/aspectratio test - toggle test display")
+        Print(("/aspectratio scale <%d-%d> - resize the reminder (%d%%)"):format(
             MIN_SCALE * 100, MAX_SCALE * 100, math.floor(db.scale * 100 + 0.5)))
-        Print("/aspect reset - reset position")
+        Print("/aspectratio reset - reset position")
     end
     Update()
 end

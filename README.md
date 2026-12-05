@@ -13,19 +13,19 @@ A World of Warcraft Forever addon that reminds hunters when they forget to turn 
 
 ## Usage
 
-Type `/aspect` to open the options, or find **AspectRatio** under Options → AddOns.
+Type `/aspectratio` to open the options, or find **AspectRatio** under Options → AddOns.
 
 | Command | Description |
 | --- | --- |
-| `/aspect` | Open options |
-| `/aspect unlock` / `lock` | Move the reminder |
-| `/aspect combat` | Toggle combat-only reminders |
-| `/aspect sound` | Toggle warning sound |
-| `/aspect mount` | Toggle hiding while mounted |
-| `/aspect click` | Toggle click-to-cast (out of combat) |
-| `/aspect test` | Toggle test display |
-| `/aspect scale <50-200>` | Resize the reminder (percent) |
-| `/aspect reset` | Reset position |
+| `/aspectratio` | Open options |
+| `/aspectratio unlock` / `lock` | Move the reminder |
+| `/aspectratio combat` | Toggle combat-only reminders |
+| `/aspectratio sound` | Toggle warning sound |
+| `/aspectratio mount` | Toggle hiding while mounted |
+| `/aspectratio click` | Toggle click-to-cast (out of combat) |
+| `/aspectratio test` | Toggle test display |
+| `/aspectratio scale <50-200>` | Resize the reminder (percent) |
+| `/aspectratio reset` | Reset position |
 
 ## License
 
