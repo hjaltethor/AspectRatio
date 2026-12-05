@@ -489,7 +489,7 @@ end)
 -- Slash commands
 ---------------------------------------------------------------------------
 local function Print(msg)
-    DEFAULT_CHAT_FRAME:AddMessage("|cffabd473AspectRatio|r: " .. msg)
+    DEFAULT_CHAT_FRAME:AddMessage("|cffabd473Aspect Ratio|r: " .. msg)
 end
 
 local function OnOff(v) return v and "|cff00ff00on|r" or "|cffff0000off|r" end

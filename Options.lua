@@ -10,7 +10,7 @@ function ns.CreateOptions()
 
     local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 16, -16)
-    title:SetText("AspectRatio")
+    title:SetText("Aspect Ratio")
 
     local desc = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     desc:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -8)
@@ -143,7 +143,7 @@ function ns.CreateOptions()
     end
     panel:SetScript("OnShow", Refresh)
 
-    local category = Settings.RegisterCanvasLayoutCategory(panel, "AspectRatio")
+    local category = Settings.RegisterCanvasLayoutCategory(panel, "Aspect Ratio")
     Settings.RegisterAddOnCategory(category)
     ns.OpenOptions = function()
         Settings.OpenToCategory(category:GetID())

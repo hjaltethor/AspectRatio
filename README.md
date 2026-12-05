@@ -1,4 +1,4 @@
-# AspectRatio
+# Aspect Ratio
 
 A World of Warcraft Forever addon that reminds hunters when they forget to turn on an aspect.
 
@@ -14,7 +14,7 @@ A World of Warcraft Forever addon that reminds hunters when they forget to turn 
 
 ## Usage
 
-Type `/aspectratio` to open the options, or find **AspectRatio** under Options → AddOns.
+Type `/aspectratio` to open the options, or find **Aspect Ratio** under Options → AddOns.
 
 | Command | Description |
 | --- | --- |

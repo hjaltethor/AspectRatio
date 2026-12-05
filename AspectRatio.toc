@@ -1,5 +1,5 @@
 ## Interface: 16001
-## Title: AspectRatio
+## Title: Aspect Ratio
 ## Notes: Reminds hunters when no aspect is active.
 ## Author: hjalte
 ## Version: @project-version@
