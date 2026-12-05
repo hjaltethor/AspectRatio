@@ -10,7 +10,8 @@ local ASPECT_NAMES_EN = {
 local FALLBACK_ICON = "Interface\\Icons\\Spell_Nature_RavenForm"
 local SOUND_THROTTLE = 10
 
-local DEFAULTS = { combatOnly = false, sound = true, hideMounted = true, point = "CENTER", x = 0, y = 150 }
+local DEFAULTS = { combatOnly = false, sound = true, hideMounted = true, point = "CENTER", x = 0, y = 150, scale = 1 }
+local MIN_SCALE, MAX_SCALE = 0.5, 2
 
 -- Per-content choice: "any", "off", or a localized aspect name.
 local CONTEXTS = {
@@ -120,8 +121,34 @@ frame:SetScript("OnDragStop", function(self)
 end)
 
 local function ApplyPosition()
+    frame:SetScale(db.scale)
     frame:ClearAllPoints()
     frame:SetPoint(db.point, UIParent, db.point, db.x, db.y)
+end
+
+-- Offset from the frame's anchor point to its center, in unscaled frame units.
+local function CenterOffset(point)
+    local w, h = frame:GetSize()
+    local cx = point:find("LEFT") and w / 2 or point:find("RIGHT") and -w / 2 or 0
+    local cy = point:find("TOP") and -h / 2 or point:find("BOTTOM") and h / 2 or 0
+    return cx, cy
+end
+
+local function ClampScale(scale)
+    scale = tonumber(scale) or DEFAULTS.scale
+    return math.min(MAX_SCALE, math.max(MIN_SCALE, scale))
+end
+
+-- SetPoint offsets are in the frame's scaled space, so rescale them to keep the icon's center in place.
+local function SetScale(scale)
+    scale = ClampScale(scale)
+    local old = db.scale
+    if scale == old then return end
+    local cx, cy = CenterOffset(db.point)
+    db.x = (db.x + cx) * old / scale - cx
+    db.y = (db.y + cy) * old / scale - cy
+    db.scale = scale
+    ApplyPosition()
 end
 
 ---------------------------------------------------------------------------
@@ -297,7 +324,8 @@ local function SetUnlocked(value)
 end
 
 local function ResetPosition()
-    db.point, db.x, db.y = DEFAULTS.point, DEFAULTS.x, DEFAULTS.y
+    db.point = DEFAULTS.point
+    db.x, db.y = DEFAULTS.x / db.scale, DEFAULTS.y / db.scale
     ApplyPosition()
 end
 
@@ -307,6 +335,8 @@ ns.ResolveChoice = ResolveChoice
 ns.Update = Update
 ns.SetUnlocked = SetUnlocked
 ns.ResetPosition = ResetPosition
+ns.SetScale = SetScale
+ns.MIN_SCALE, ns.MAX_SCALE = MIN_SCALE, MAX_SCALE
 ns.GetKnownAspects = function() return knownList end
 ns.IsUnlocked = function() return unlocked end
 ns.IsTesting = function() return testing end
@@ -329,6 +359,7 @@ frame:SetScript("OnEvent", function(self, event, ...)
         for k, v in pairs(DEFAULTS) do
             if db[k] == nil then db[k] = v end
         end
+        db.scale = ClampScale(db.scale)
         if type(db.aspects) ~= "table" then db.aspects = {} end
         for _, ctx in ipairs(CONTEXTS) do
             if db.aspects[ctx.key] == nil then db.aspects[ctx.key] = ctx.default end
@@ -380,7 +411,7 @@ SlashCmdList.ASPECTRATIO = function(msg)
         Print("only active on hunters.")
         return
     end
-    local cmd = (msg or ""):lower():match("^%s*(%S*)")
+    local cmd, arg = (msg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
     if cmd == "" and ns.OpenOptions then
         ns.OpenOptions()
     elseif cmd == "unlock" then
@@ -401,6 +432,15 @@ SlashCmdList.ASPECTRATIO = function(msg)
     elseif cmd == "test" then
         testing = not testing
         Print("test mode: " .. OnOff(testing))
+    elseif cmd == "scale" then
+        local pct = tonumber((arg:gsub("%%$", "")))
+        if pct and pct >= MIN_SCALE * 100 and pct <= MAX_SCALE * 100 then
+            SetScale(math.floor(pct + 0.5) / 100)
+            Print(("scale: %d%%"):format(math.floor(db.scale * 100 + 0.5)))
+        else
+            Print(("usage: /aspect scale <%d-%d> (currently %d%%)"):format(
+                MIN_SCALE * 100, MAX_SCALE * 100, math.floor(db.scale * 100 + 0.5)))
+        end
     elseif cmd == "reset" then
         ResetPosition()
         Print("position reset.")
@@ -412,6 +452,8 @@ SlashCmdList.ASPECTRATIO = function(msg)
         Print("/aspect sound - toggle warning sound (" .. OnOff(db.sound) .. ")")
         Print("/aspect mount - hide while mounted (" .. OnOff(db.hideMounted) .. ")")
         Print("/aspect test - toggle test display")
+        Print(("/aspect scale <%d-%d> - resize the reminder (%d%%)"):format(
+            MIN_SCALE * 100, MAX_SCALE * 100, math.floor(db.scale * 100 + 0.5)))
         Print("/aspect reset - reset position")
     end
     Update()

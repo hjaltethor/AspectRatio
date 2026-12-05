@@ -67,8 +67,33 @@ function ns.CreateOptions()
     Checkbox("Play warning sound", "sound")
     Checkbox("Hide while mounted", "hideMounted")
 
+    local nextTop = checkTop - #checkboxes * 28 - 12
+    local slider, refreshing
+    if MinimalSliderWithSteppersMixin then
+        local sliderLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        sliderLabel:SetPoint("TOPLEFT", current, "BOTTOMLEFT", 0, nextTop - 8)
+        sliderLabel:SetWidth(180)
+        sliderLabel:SetJustifyH("LEFT")
+        sliderLabel:SetText("Reminder size")
+
+        local minPct, maxPct, stepPct = ns.MIN_SCALE * 100, ns.MAX_SCALE * 100, 5
+        slider = CreateFrame("Frame", nil, panel, "MinimalSliderWithSteppersTemplate")
+        slider:SetPoint("LEFT", sliderLabel, "RIGHT", 10, 0)
+        slider:SetWidth(240)
+        local Label = MinimalSliderWithSteppersMixin.Label
+        slider:Init(db.scale * 100, minPct, maxPct, (maxPct - minPct) / stepPct, {
+            [Label.Right] = CreateMinimalSliderFormatter(Label.Right, function(value)
+                return ("%d%%"):format(math.floor(value + 0.5))
+            end),
+        })
+        slider:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, value)
+            if not refreshing then ns.SetScale(math.floor(value + 0.5) / 100) end
+        end, panel)
+        nextTop = nextTop - 36
+    end
+
     local Refresh
-    local buttonTop = checkTop - #checkboxes * 28 - 12
+    local buttonTop = nextTop
     local function Button(text, x, onClick)
         local btn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
         btn:SetSize(130, 22)
@@ -88,6 +113,11 @@ function ns.CreateOptions()
         current:SetText("Current content: |cffffffff" .. contextLabels[ns.CurrentContext()] .. "|r")
         for _, dropdown in ipairs(dropdowns) do dropdown:GenerateMenu() end
         for _, cb in ipairs(checkboxes) do cb:SetChecked(db[cb.key]) end
+        if slider then
+            refreshing = true
+            slider:SetValue(db.scale * 100)
+            refreshing = false
+        end
         unlockBtn:SetText(ns.IsUnlocked() and "Lock" or "Unlock")
         testBtn:SetText(ns.IsTesting() and "Stop test" or "Test")
     end
