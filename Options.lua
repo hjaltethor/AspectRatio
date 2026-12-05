@@ -76,14 +76,25 @@ function ns.CreateOptions()
         y = y - 28
     end
 
+    -- Two-column rows below the checkboxes; COL2 keeps the second column inside the ~665px canvas.
+    local COL2, LABEL_WIDTH, CONTROL_WIDTH = 316, 64, 190
+
     local appearance = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     appearance:SetPoint("TOPLEFT", current, "BOTTOMLEFT", 0, y - 12)
     appearance:SetText("Appearance")
+    -- Sits on the header line so collapsing/expanding doesn't cost an extra row.
+    local advancedBtn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    advancedBtn:SetSize(170, 22)
+    advancedBtn:SetPoint("LEFT", appearance, "LEFT", COL2, 0)
     y = y - 32
     Checkbox("Show border", "showBorder", 0)
     local blinkCheckbox = Checkbox("Blink", "blink", 140)
     Checkbox("Show text", "showText", 280)
     y = y - 34
+
+    -- Controls are created on `parent`, positioned relative to `anchor`'s `anchorPoint`;
+    -- advanced controls go into a child frame so hiding it hides (and disables) them all.
+    local parent, anchor, anchorPoint = panel, current, "BOTTOMLEFT"
 
     local function OpenColorPicker(color, onChange)
         local prev = { r = color.r, g = color.g, b = color.b }
@@ -114,9 +125,9 @@ function ns.CreateOptions()
 
     local swatches = {}
     local function ColorSwatch(text, key, x)
-        local btn = CreateFrame("Button", nil, panel)
+        local btn = CreateFrame("Button", nil, parent)
         btn:SetSize(20, 20)
-        btn:SetPoint("TOPLEFT", current, "BOTTOMLEFT", x + 2, y)
+        btn:SetPoint("TOPLEFT", anchor, anchorPoint, x + 2, y)
         local edge = btn:CreateTexture(nil, "BACKGROUND")
         edge:SetAllPoints()
         edge:SetColorTexture(0.6, 0.6, 0.6)
@@ -138,24 +149,54 @@ function ns.CreateOptions()
         end)
         swatches[#swatches + 1] = btn
     end
-    -- Two-column rows below the checkboxes; COL2 keeps the second column inside the ~665px canvas.
-    local COL2, LABEL_WIDTH, CONTROL_WIDTH = 316, 64, 190
     local function RowLabel(text, x, dy)
-        local rowLabel = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-        rowLabel:SetPoint("TOPLEFT", current, "BOTTOMLEFT", x, y - dy)
+        local rowLabel = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        rowLabel:SetPoint("TOPLEFT", anchor, anchorPoint, x, y - dy)
         rowLabel:SetSize(LABEL_WIDTH, 20)
         rowLabel:SetJustifyH("LEFT")
         rowLabel:SetText(text)
         return rowLabel
     end
     local function Dropdown(text, x, dy, setup)
-        local dropdown = CreateFrame("DropdownButton", nil, panel, "WowStyle1DropdownTemplate")
+        local dropdown = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
         dropdown:SetPoint("LEFT", RowLabel(text, x, dy), "RIGHT", 6, 0)
         dropdown:SetWidth(CONTROL_WIDTH)
         dropdown:SetupMenu(setup)
         dropdowns[#dropdowns + 1] = dropdown
         return dropdown
     end
+
+    local sliders, refreshing = {}, false
+    local function Percent(value) return ("%d%%"):format(math.floor(value + 0.5)) end
+    local function Slider(text, x, minValue, maxValue, steps, get, set, format)
+        if not MinimalSliderWithSteppersMixin then return end
+        local slider = CreateFrame("Frame", nil, parent, "MinimalSliderWithSteppersTemplate")
+        slider:SetPoint("LEFT", RowLabel(text, x, 8), "RIGHT", 6, 0)
+        slider:SetWidth(CONTROL_WIDTH)
+        local Label = MinimalSliderWithSteppersMixin.Label
+        slider:Init(get(), minValue, maxValue, steps, {
+            [Label.Right] = CreateMinimalSliderFormatter(Label.Right, format),
+        })
+        slider:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, value)
+            if not refreshing then set(math.floor(value + 0.5)) end
+        end, slider)
+        slider.get = get
+        sliders[#sliders + 1] = slider
+    end
+    Slider("Size", 0, ns.MIN_SCALE * 100, ns.MAX_SCALE * 100, (ns.MAX_SCALE - ns.MIN_SCALE) * 20,
+        function() return db.scale * 100 end, function(value) ns.SetScale(value / 100) end, Percent)
+    Slider("Opacity", COL2, ns.MIN_ALPHA * 100, 100, (1 - ns.MIN_ALPHA) * 20,
+        function() return db.alpha * 100 end, function(value) ns.SetAlpha(value / 100) end, Percent)
+    y = y - 36
+
+    -- Advanced section: hidden by default, its rows start at the advanced frame's top.
+    local ADVANCED_HEIGHT = 70
+    local advanced = CreateFrame("Frame", nil, panel)
+    advanced:SetPoint("TOPLEFT", current, "BOTTOMLEFT", 0, y)
+    advanced:SetSize(COL2 + LABEL_WIDTH + 6 + CONTROL_WIDTH, ADVANCED_HEIGHT)
+    advanced:Hide()
+    local basicBottom = y
+    parent, anchor, anchorPoint, y = advanced, advanced, "TOPLEFT", 0
 
     if ColorPickerFrame then
         ColorSwatch("Text color", "textColor", 0)
@@ -188,45 +229,35 @@ function ns.CreateOptions()
     end)
     -- Only shown when nothing matches, i.e. the saved font is unavailable and the default is used.
     if fontDropdown.SetDefaultText then fontDropdown:SetDefaultText("Unavailable (using default)") end
-
-    local sliders, refreshing = {}, false
-    local function Percent(value) return ("%d%%"):format(math.floor(value + 0.5)) end
-    local function Slider(text, x, minValue, maxValue, steps, get, set, format)
-        if not MinimalSliderWithSteppersMixin then return end
-        local slider = CreateFrame("Frame", nil, panel, "MinimalSliderWithSteppersTemplate")
-        slider:SetPoint("LEFT", RowLabel(text, x, 8), "RIGHT", 6, 0)
-        slider:SetWidth(CONTROL_WIDTH)
-        local Label = MinimalSliderWithSteppersMixin.Label
-        slider:Init(get(), minValue, maxValue, steps, {
-            [Label.Right] = CreateMinimalSliderFormatter(Label.Right, format),
-        })
-        slider:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, value)
-            if not refreshing then set(math.floor(value + 0.5)) end
-        end, slider)
-        slider.get = get
-        sliders[#sliders + 1] = slider
-    end
     Slider("Text size", COL2, ns.MIN_FONT_SIZE, ns.MAX_FONT_SIZE, ns.MAX_FONT_SIZE - ns.MIN_FONT_SIZE,
         function() return db.fontSize end, ns.SetFontSize, function(value) return tostring(math.floor(value + 0.5)) end)
-    y = y - 36
-    Slider("Size", 0, ns.MIN_SCALE * 100, ns.MAX_SCALE * 100, (ns.MAX_SCALE - ns.MIN_SCALE) * 20,
-        function() return db.scale * 100 end, function(value) ns.SetScale(value / 100) end, Percent)
-    Slider("Opacity", COL2, ns.MIN_ALPHA * 100, 100, (1 - ns.MIN_ALPHA) * 20,
-        function() return db.alpha * 100 end, function(value) ns.SetAlpha(value / 100) end, Percent)
-    y = y - 36
 
-    local buttonTop = y
+    local buttons = {}
     local function Button(text, x, onClick)
         local btn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
         btn:SetSize(130, 22)
-        btn:SetPoint("TOPLEFT", current, "BOTTOMLEFT", x, buttonTop)
+        btn.x = x
         btn:SetText(text)
         btn:SetScript("OnClick", function() onClick(); Refresh() end)
+        buttons[#buttons + 1] = btn
         return btn
     end
     local unlockBtn = Button("Unlock", 0, function() ns.SetUnlocked(not ns.IsUnlocked()) end)
     local testBtn = Button("Test", 140, function() ns.SetTesting(not ns.IsTesting()) end)
     Button("Reset position", 280, ns.ResetPosition)
+
+    -- Not saved: the panel always opens collapsed.
+    local function SetAdvancedShown(shown)
+        advanced:SetShown(shown)
+        advancedBtn:SetText(shown and "Hide advanced options" or "Show advanced options")
+        local top = basicBottom - (shown and ADVANCED_HEIGHT or 0)
+        for _, btn in ipairs(buttons) do
+            btn:ClearAllPoints()
+            btn:SetPoint("TOPLEFT", current, "BOTTOMLEFT", btn.x, top)
+        end
+    end
+    advancedBtn:SetScript("OnClick", function() SetAdvancedShown(not advanced:IsShown()) end)
+    SetAdvancedShown(false)
 
     local contextLabels = {}
     for _, ctx in ipairs(ns.CONTEXTS) do contextLabels[ctx.key] = ctx.label end
@@ -244,7 +275,10 @@ function ns.CreateOptions()
         unlockBtn:SetText(ns.IsUnlocked() and "Lock" or "Unlock")
         testBtn:SetText(ns.IsTesting() and "Stop test" or "Test")
     end
-    panel:SetScript("OnShow", Refresh)
+    panel:SetScript("OnShow", function()
+        SetAdvancedShown(false)
+        Refresh()
+    end)
 
     local category = Settings.RegisterCanvasLayoutCategory(panel, "Aspect Ratio")
     Settings.RegisterAddOnCategory(category)

@@ -10,8 +10,8 @@ A World of Warcraft Forever addon that reminds hunters when they forget to turn 
 - Optional: combat-only reminders, hide while mounted
 - Click the reminder to cast your last used aspect, or the one required here (out of combat only; Hawk if you haven't used one yet). A "No Aspect" reminder shows the icon of the aspect a click would cast. Hovering the reminder shows that aspect's spell tooltip
 - Movable and resizable (50%–200%) reminder icon
-- Appearance options: toggle the border, its blinking and the text, pick the text and border colors (white by default), and set the opacity (25%–100%)
-- Text font options: choose a font (built-in WoW fonts, plus any fonts other addons register with LibSharedMedia), the text size (8–32) and the outline (none, outline or thick). If a chosen font is no longer available, the default font is used
+- Appearance options: toggle the border, its blinking and the text, and set the opacity (25%–100%)
+- Advanced appearance options, behind **Show advanced options** in the Appearance section (collapsed each time the options open): text and border colors (white by default), and the text font. Choose a font (built-in WoW fonts, plus any fonts other addons register with LibSharedMedia), the text size (8–32) and the outline (none, outline or thick). If a chosen font is no longer available, the default font is used
 
 ## Usage
 
