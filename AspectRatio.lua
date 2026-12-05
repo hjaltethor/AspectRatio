@@ -31,7 +31,7 @@ local CONTEXTS = {
 
 local db
 local aspectNames, aspectIDs = {}, {}
-local knownList, knownByName = {}, {}
+local knownList, knownByName, knownIDs = {}, {}, {}
 local knowsAspect = false
 local bestIcon = FALLBACK_ICON
 -- Active aspect name, false when none, nil when unknown.
@@ -129,12 +129,28 @@ castButton:RegisterForClicks("AnyUp", "AnyDown")
 castButton:SetAttribute("type", "spell")
 castButton:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 castButton:Hide()
-castButton:SetScript("OnEnter", function(self)
+local function HideCastTooltip()
+    if GameTooltip:IsOwned(castButton) then GameTooltip:Hide() end
+end
+
+-- Shows the real tooltip of the spell a click would cast.
+local function ShowCastTooltip(self)
+    local spell = self:GetAttribute("spell")
+    if inCombat or not spell then
+        HideCastTooltip()
+        return
+    end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText("Click to cast " .. tostring(self:GetAttribute("spell")))
+    local id = knownIDs[spell]
+    if not (id and GameTooltip.SetSpellByID and pcall(GameTooltip.SetSpellByID, GameTooltip, id)) then
+        GameTooltip:SetText(spell)
+    end
     GameTooltip:Show()
-end)
-castButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+castButton:SetScript("OnEnter", ShowCastTooltip)
+castButton:SetScript("OnLeave", HideCastTooltip)
+castButton:SetScript("OnHide", HideCastTooltip)
 
 local function ApplyAppearance()
     if not db then return end
@@ -211,7 +227,10 @@ local function SyncCastButton(spell)
         castButton:Hide()
         return
     end
-    if castButton:GetAttribute("spell") ~= spell then castButton:SetAttribute("spell", spell) end
+    if castButton:GetAttribute("spell") ~= spell then
+        castButton:SetAttribute("spell", spell)
+        if GameTooltip:IsOwned(castButton) then ShowCastTooltip(castButton) end
+    end
     castButton:Show()
 end
 
@@ -248,6 +267,7 @@ local function RefreshKnownAspects()
     wipe(aspectIDs)
     wipe(knownList)
     wipe(knownByName)
+    wipe(knownIDs)
     knowsAspect = false
     bestIcon = nil
 
@@ -268,6 +288,7 @@ local function RefreshKnownAspects()
             if IsKnown(id) and not knownByName[name] then
                 knowsAspect = true
                 knownByName[name] = iconID or FALLBACK_ICON
+                knownIDs[name] = id
                 knownList[#knownList + 1] = { name = name, icon = knownByName[name] }
                 bestIcon = bestIcon or iconID
             end
@@ -508,6 +529,7 @@ frame:SetScript("OnEvent", function(self, event, ...)
         cachedActive = false
     elseif event == "PLAYER_REGEN_DISABLED" then
         inCombat = true
+        HideCastTooltip()
         if not InCombatLockdown() then castButton:Hide() end
     elseif event == "PLAYER_REGEN_ENABLED" then
         inCombat = false
