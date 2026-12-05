@@ -8,7 +8,7 @@ A World of Warcraft Forever addon that reminds hunters when they forget to turn 
 - Pick a specific aspect (or any / none) per content type: open world, city/inn, dungeon, raid, battleground/arena
 - Warns about the wrong aspect when a specific one is chosen
 - Optional: combat-only reminders, hide while mounted
-- Click the reminder to cast the aspect it asks for (out of combat only); for "No Aspect!" it casts the aspect picked in the options (Hawk by default)
+- Click the reminder to cast the aspect it asks for (out of combat only); for "No Aspect!" it casts the last aspect you used (Hawk if none yet)
 - Movable and resizable (50%–200%) reminder icon
 
 ## Usage

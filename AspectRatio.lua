@@ -12,7 +12,7 @@ local SOUND_THROTTLE = 10
 
 local DEFAULTS = {
     combatOnly = false, sound = true, hideMounted = true, point = "CENTER", x = 0, y = 150, scale = 1,
-    clickCast = true, clickAspect = "auto",
+    clickCast = true,
 }
 local MIN_SCALE, MAX_SCALE = 0.5, 2
 
@@ -310,10 +310,15 @@ local function ResolveChoice(choice)
     return "any"
 end
 
--- Aspect cast when clicking a "No Aspect!" reminder; "auto" or unknown picks the first known (Hawk first).
+-- Aspect cast when clicking a "No Aspect!" reminder: the last one used, else the first known (Hawk first).
 local function ClickAspect()
-    if knownByName[db.clickAspect] then return db.clickAspect end
+    if knownByName[db.lastAspect] then return db.lastAspect end
     return knownList[1] and knownList[1].name
+end
+
+local function SetActive(active)
+    cachedActive = active
+    if type(active) == "string" then db.lastAspect = active end
 end
 
 ---------------------------------------------------------------------------
@@ -322,7 +327,7 @@ end
 local function ShouldRemind()
     if not knowsAspect then return false end
     local active = AspectActive()
-    if active ~= nil then cachedActive = active end
+    if active ~= nil then SetActive(active) end
 
     if UnitIsDeadOrGhost("player") or UnitOnTaxi("player") then return false end
     if UnitInVehicle and UnitInVehicle("player") then return false end
@@ -386,8 +391,6 @@ ns.ResetPosition = ResetPosition
 ns.SetScale = SetScale
 ns.MIN_SCALE, ns.MAX_SCALE = MIN_SCALE, MAX_SCALE
 ns.GetKnownAspects = function() return knownList end
-ns.IsKnownAspect = function(name) return knownByName[name] ~= nil end
-ns.ClickAspect = ClickAspect
 ns.IsUnlocked = function() return unlocked end
 ns.IsTesting = function() return testing end
 ns.SetTesting = function(value) testing = value; Update() end
@@ -410,6 +413,7 @@ frame:SetScript("OnEvent", function(self, event, ...)
             if db[k] == nil then db[k] = v end
         end
         db.scale = ClampScale(db.scale)
+        db.clickAspect = nil
         if type(db.aspects) ~= "table" then db.aspects = {} end
         for _, ctx in ipairs(CONTEXTS) do
             if db.aspects[ctx.key] == nil then db.aspects[ctx.key] = ctx.default end
@@ -439,7 +443,7 @@ frame:SetScript("OnEvent", function(self, event, ...)
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
         local _, _, spellID = ...
         local name = AspectSpellName(spellID)
-        if name then cachedActive = name end
+        if name then SetActive(name) end
     elseif event == "PLAYER_DEAD" then
         cachedActive = false
     elseif event == "PLAYER_REGEN_DISABLED" then
